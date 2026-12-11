@@ -1,4 +1,4 @@
-# ARCH: Anatomical Regional Clustering of Histology
+# ARCH: Anatomical Regional Clustering via Hierarchical Patch Embeddings
 
 Project page for **ARCH**, an annotation-free framework that parcellates whole-slide fetal and adult human brain histology into 15–20 anatomical regions (ICVGIP 2026).
 
