@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARCH · Anatomical Regional Clustering via Hierarchical Patch Embeddings</title>
+<meta name="description" content="ARCH is an annotation-free framework that parcellates whole-slide fetal and adult human brain histology into 15–20 anatomical regions. ICVGIP 2026.">
+<meta property="og:title" content="ARCH: Anatomical Regional Clustering via Hierarchical Patch Embeddings">
+<meta property="og:description" content="Label-free neuroanatomical parcellation of whole-slide human brain histology across development (ICVGIP 2026).">
+<meta property="og:image" content="assets/fig1_overview.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <span class="brand">ARCH</span>
+    <a class="l" href="#abstract">Abstract</a>
+    <a class="l" href="#method">Method</a>
+    <a class="l" href="#data">Data</a>
+    <a class="l" href="#results">Results</a>
+    <a class="l" href="#efficiency">Efficiency</a>
+    <a class="l" href="#supplementary">Supplementary</a>
+    <a class="l" href="#code">Code</a>
+    <a class="l" href="#cite">Cite</a>
+  </div>
+</nav>
+
+<!-- ================================================================= HERO -->
+<header class="hero">
+  <div class="wrap">
+    <div class="venue"><i></i>ICVGIP 2026 &middot; December 21&ndash;24 &middot; Kolkata, India</div>
+    <h1><span>ARCH:</span> Anatomical Regional Clustering via Hierarchical Patch Embeddings for Whole-Slide Brain Histology Segmentation</h1>
+
+    <div class="authors">
+      <b>Supriti Mulay</b><b>Omm Ray<sup>&#8727;&#8727;</sup></b><b>Archit Samvart<sup>&#8727;</sup></b><b>Sriram V</b>
+      <b>Jigneshkumar Mistry</b><b>Keerthi Ram</b><b>Sivathanu Neelakantan</b><b>Mohanasankar Sivaprakasam</b>
+    </div>
+    <p class="eq"><sup>&#8727;</sup> Both authors contributed equally to this research.</p>
+    <p class="affil">Sudha Gopalakrishnan Brain Centre &middot; Indian Institute of Technology Madras, Chennai, India</p>
+
+    <div class="btns">
+      <a class="btn primary" href="assets/ARCH_paper.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Paper</a>
+      <a class="btn" href="assets/ARCH_supplementary.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Supplementary</a>
+      <a class="btn" href="#code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/></svg>Code</a>
+      <a class="btn" href="assets/ARCH_poster.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Poster</a>
+      <a class="btn" href="#cite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h4v4H7zM13 7h4v4h-4z"/><path d="M9 11c0 3-1 4-3 5M15 11c0 3-1 4-3 5"/></svg>BibTeX</a>
+    </div>
+
+    <figure class="herofig rv">
+      <img class="zoom" src="assets/fig1_overview.png" alt="ARCH pipeline overview: histology, multi-scale encoder, spatial context fusion network, latent embeddings, UMAP, region segmentation">
+      <figcaption><b>Overview.</b> Whole-slide Nissl histology of fetal and adult brains &rarr; multi-scale encoder &rarr; spatial context fusion network &rarr; latent embeddings &rarr; unified UMAP manifold &rarr; region segmentation. <em>Click to enlarge.</em></figcaption>
+    </figure>
+  </div>
+</header>
+
+<main class="wrap">
+
+<div class="stats rv">
+  <div class="stat"><b data-to="80">0</b><span>whole-slide sections evaluated</span></div>
+  <div class="stat"><b>3</b><span>specimens: 17&nbsp;GW, 25&nbsp;GW fetal &amp; 34&nbsp;yr adult</span></div>
+  <div class="stat"><b>15&ndash;20</b><span>regions found per section, no labels</span></div>
+  <div class="stat"><b data-to="0.995" data-dec="3">0</b><span>peak Dice, adult putamen</span></div>
+  <div class="stat"><b data-to="0.82" data-dec="2">0</b><span>mean fetal Dice, full ARCH</span></div>
+  <div class="stat"><b>&lt;&nbsp;10 min</b><span>per section, one workstation GPU</span></div>
+</div>
+
+<!-- ============================================================== ABSTRACT -->
+<section id="abstract">
+  <p class="eyebrow rv">Abstract</p>
+  <h2 class="rv">Mapping brain cytoarchitecture without a single annotation</h2>
+  <div class="card rv narrow-card">
+    <p>Manual anatomical annotation of high-resolution human brain histology remains a key bottleneck in neuroscience, typically requiring stage-specific workflows optimised for distinct developmental phases. We introduce <b>ARCH</b> (Anatomical Regional Clustering via Hierarchical Patch Embeddings), an adaptive multi-scale spatial fusion framework designed to capture consistent spatial feature representations across multi-epoch developmental histology.</p>
+    <p>ARCH integrates fine-grained, patch-level embeddings that capture localised cytoarchitectural textures with a spatial context fusion network that contextualises local features within global macro-structural boundaries. Through adaptive dimensionality reduction and density-based clustering, the framework automatically delineates distinct neuroanatomical regions, followed by localised contour refinement.</p>
+    <p style="margin:0">We evaluate ARCH&rsquo;s scale-adaptability and spatial continuity across <b>80 high-resolution whole-brain sections</b> spanning fetal developmental stages (the prenatal DHARANI dataset) and mature adult specimens (the Allen Human Brain Atlas). Without relying on manual training labels, the spatially context-aware embeddings yield cluster boundaries that closely approximate expert anatomical delineations across varied developmental morphologies &mdash; a robust, label-free approach to cross-cohort neuroanatomical parcellation.</p>
+    <div class="kw" style="margin-top:20px"><span>Self-supervised segmentation</span><span>Spatial embeddings</span><span>Histology</span><span>Joint manifold</span><span>Fetal &amp; adult human brain</span></div>
+  </div>
+
+  <h3 class="rv">Key contributions</h3>
+  <div class="grid3" style="margin-top:28px">
+    <div class="card contrib rv"><div class="n">1</div><h4>Adaptive multi-scale spatial embedding</h4><p>A self-supervised framework that delineates 15&ndash;20 distinct neuroanatomical regions without manual labels, with scale-adaptive feature alignment across fetal and adult histology.</p></div>
+    <div class="card contrib rv"><div class="n">2</div><h4>Hierarchical spatial context fusion</h4><p>A fusion network that combines multi-scale patch embeddings with local neighbourhood context, capturing fine cellular texture and broad anatomical boundaries for structural consistency.</p></div>
+    <div class="card contrib rv"><div class="n">3</div><h4>Dense serial-section validation</h4><p>A section-by-section evaluation over 80 high-resolution whole-brain slides from landmark stages, showing spatial boundary continuity across thousands of gigapixel tiles per brain.</p></div>
+  </div>
+</section>
+
+<!-- ================================================================ METHOD -->
+<section id="method">
+  <p class="eyebrow rv">Method</p>
+  <h2 class="rv">From gigapixel slide to anatomical map in six steps</h2>
+  <p class="lead rv">ARCH couples what a tile <i>looks like</i> with <i>where it sits</i>. Spatial adjacency alone supervises the model, so it adapts to every section&rsquo;s own geometry. Select a step to explore.</p>
+
+  <div class="stepper rv">
+    <div class="steps" id="steps"></div>
+    <div class="card panel" id="panel"></div>
+  </div>
+
+  <figure class="card fig rv" style="margin-top:28px">
+    <img class="zoom" src="assets/fig2_architecture.png" alt="ARCH architecture: tissue tiling and feature extraction, spatial pairs generation, hierarchical fusion MLP, UMAP and HDBSCAN, denoising">
+    <figcaption><b>Architecture.</b> A frozen self-supervised encoder (QuiltNet) and a residual Hierarchical Fusion MLP generate spatially aware 512-d embeddings under a triplet loss. Anatomical regions are then discovered with UMAP, density-based clustering (HDBSCAN) and a localised majority-filter smoothing step.</figcaption>
+  </figure>
+
+  <div class="grid2" style="margin-top:28px">
+    <div class="card rv">
+      <h3 style="margin-top:0">Label-free by construction</h3>
+      <p>The fusion module is trained on coordinate-based adjacency triplets derived from each tissue section&rsquo;s own geometry. It performs self-supervised target-domain adaptation: <b>no manual pixel-level masks</b> are needed in the target domain.</p>
+      <p style="margin:0">The only external component is a pre-trained foundation model (QuiltNet) used to extract the initial patch features.</p>
+    </div>
+    <div class="card rv">
+      <h3 style="margin-top:0">Zero-shot, per section</h3>
+      <p>Triplet training, UMAP, HDBSCAN and hyper-parameter selection are derived intrinsically from each section&rsquo;s spatial coordinates. There is <b>no cross-section train/test split</b> and therefore no supervised data leakage.</p>
+      <p style="margin:0">Each gigapixel section is processed independently.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================== DATA -->
+<section id="data">
+  <p class="eyebrow rv">Data</p>
+  <h2 class="rv">Three specimens, a 34-year developmental span</h2>
+  <p class="lead rv">Dense serial sections of individual reference brains &mdash; a spatial-structural proof of concept rather than a population study. Optical resolution differs strongly between cohorts, so ARCH matches their physical receptive fields.</p>
+  <div class="grid3">
+    <div class="card ds a rv"><h4>17 GW fetal</h4><div class="sub">DHARANI 3D developing human-brain atlas</div>
+      <dl><dt>Slide size</dt><dd>&asymp; 84,494 &times; 71,272 px</dd><dt>Input</dt><dd>dual-level z<sub>0</sub> &harr; z<sub>1</sub> (1024-d)</dd><dt>UMAP</dt><dd>d = 15</dd><dt>Clustering</dt><dd>4-pass HDBSCAN sweep + score</dd></dl></div>
+    <div class="card ds b rv"><h4>25 GW fetal</h4><div class="sub">DHARANI 3D developing human-brain atlas</div>
+      <dl><dt>Slide size</dt><dd>&asymp; 84,494 &times; 71,272 px</dd><dt>Input</dt><dd>dual-level z<sub>0</sub> &harr; z<sub>1</sub> (1024-d)</dd><dt>UMAP</dt><dd>d = 15</dd><dt>Clustering</dt><dd>4-pass HDBSCAN sweep + score</dd></dl></div>
+    <div class="card ds c rv"><h4>34-year adult</h4><div class="sub">Allen Human Brain Atlas</div>
+      <dl><dt>Slide size</dt><dd>&asymp; 48,048 &times; 35,296 px</dd><dt>Input</dt><dd>Level-0 only (512-d)</dd><dt>UMAP</dt><dd>d = 30</dd><dt>Clustering</dt><dd>fixed leaf, m=25 s=15 k=11</dd></dl></div>
+  </div>
+  <p class="rv" style="margin-top:20px;font-size:15.5px;color:var(--muted)">Each section exceeds 100,000 tiles at native Level-0 resolution. A single adult Level-0 tile physically matches the receptive field of a fetal Level-1 tile, which establishes tile equivalence across developmental stages.</p>
+</section>
+
+<!-- ============================================================== RESULTS -->
+<section id="results">
+  <p class="eyebrow rv">Results</p>
+  <h2 class="rv">Boundaries that follow the anatomy</h2>
+
+  <h3 class="rv">Qualitative validation</h3>
+  <div class="grid2" style="align-items:center">
+    <figure class="card fig rv"><img class="zoom" src="assets/fig3_qualitative.png" alt="Qualitative validation against expert ground-truth landmarks">
+      <figcaption><b>Self-supervised maps vs. expert ground truth.</b> Columns: raw section, manual annotation, ARCH prediction. Rows 1&ndash;3 fetal, rows 4&ndash;5 adult. The right panels show the best-matching target region: ground truth (blue), cluster (orange) and overlay.</figcaption></figure>
+    <div class="rv">
+      <ul class="facts">
+        <li>Fetal tissue layers: delicate, highly migratory cellular bands such as the <b>ganglionic eminences</b> are isolated precisely, with resilience to edge fragmentation and erosion.</li>
+        <li>Key landmarks such as the <b>thalamus</b> are recovered with DSC &ge; 0.90 in early prenatal development and in the mature adult brain &mdash; consistent tracking of homologous regions across a 34-year gap.</li>
+        <li>To limit selection bias, mean Dice, mean IoU and matched-region coverage are reported across five clusters.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 class="rv">Explore the quantitative results</h3>
+  <div class="card rv">
+    <p style="margin-bottom:14px;color:var(--muted);font-size:15.5px">Every dot is one evaluated section. Bars show the inter-quartile range, the thick line the median, the diamond the mean. Hover a dot for its value.</p>
+    <div class="tabs" id="cohortTabs"></div>
+    <div class="tabs" id="metricTabs"></div>
+    <div class="explorer">
+      <div id="xwrap"></div>
+      <div class="xinfo"><h4>Mean per region</h4><div id="xtable"></div><p id="xbest" style="margin:14px 0 0;font-size:14px;color:var(--muted)"></p></div>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:26px;align-items:start">
+    <div class="rv">
+      <ul class="facts">
+        <li>Across fetal cohorts, DSC predominantly lies between <b>0.75 and 0.95</b> for the ganglionic eminence, thalamus and caudate nucleus.</li>
+        <li>The adult putamen reaches a peak DSC near <b>0.995</b> (IoU &gt; 0.90); sharp texture contrast against myelinated fibre tracts lets triplet optimisation isolate deep grey matter into low-variance clusters.</li>
+        <li>Caudate nucleus, globus pallidus and anterior commissure show symmetric, well-behaved distributions for DSC, IoU and NMI.</li>
+      </ul>
+    </div>
+    <figure class="card fig rv"><img class="zoom" src="assets/fig4_quantitative.png" alt="Dice, IoU and NMI distributions per region for 17 GW, 25 GW and adult brains">
+      <figcaption><b>Distributions across regions.</b> Left and middle: fetal 17&nbsp;GW and 25&nbsp;GW. Right: adult 34-year Allen Human Brain Atlas, with section-level data points overlaid.</figcaption></figure>
+  </div>
+
+  <h3 class="rv">Ablation: backbone and multi-scale hierarchy</h3>
+  <div class="grid2" style="align-items:start">
+    <div class="card rv">
+      <div class="tablewrap">
+        <table class="abl">
+          <thead><tr><th>Config</th><th>Backbone Model</th><th>Patch Hierarchy<br>(z<sub>0</sub> &harr; z<sub>1</sub>)</th><th>Fetal DSC<br>(Mean)</th><th>Adult DSC<br>(Mean)</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>CLIP <i>(General VLM)</i></td><td><span class="no">&#10007;</span> <i>(Single-Scale)</i></td><td>0.54</td><td>0.59</td></tr>
+            <tr class="sep"><td>2</td><td>CLIP <i>(General VLM)</i></td><td><span class="yes">&#10003;</span> <i>(Multi-Scale)</i></td><td>0.79</td><td>&ndash;</td></tr>
+            <tr><td>3</td><td>CONCH <i>(Pathology VLM)</i></td><td><span class="no">&#10007;</span> <i>(Single-Scale)</i></td><td>0.69</td><td>0.71</td></tr>
+            <tr class="sep"><td>4</td><td>CONCH <i>(Pathology VLM)</i></td><td><span class="yes">&#10003;</span> <i>(Multi-Scale)</i></td><td>0.74</td><td>&ndash;</td></tr>
+            <tr class="ours"><td>5</td><td>QuiltNet (Ours)</td><td><span class="no">&#10007;</span> <i style="font-weight:400">(Single-Scale)</i></td><td style="font-weight:400">0.48</td><td style="font-weight:400">0.79</td></tr>
+            <tr class="ours last"><td>Full</td><td>QuiltNet (Ours)</td><td><span class="yes">&#10003;</span> <i>(Multi-Scale)</i></td><td>0.82</td><td>&ndash;</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin:14px 0 0;font-size:14.5px;color:var(--muted)">Table 1. Architectural ablation and embedding-model selection across fetal and adult tissue with single-scale and multi-scale models. Adult sections are evaluated only at native single-scale resolution, so multi-scale adult entries are intentionally omitted.</p>
+    </div>
+    <div class="card rv">
+      <h4 style="margin:0 0 12px;color:var(--navy);font-size:17px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px">Dice by configuration <span style="font-weight:400;color:var(--muted);font-size:14px;white-space:nowrap">&mdash; <span style="color:var(--navy3)">&#9632;</span> fetal&ensp;<span style="color:#c58b2a">&#9632;</span> adult</span></h4>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+  <ul class="facts rv" style="margin-top:22px">
+    <li>General vision&ndash;language models (CLIP) lack histopathology alignment; pathology foundation models (CONCH) improve single-scale performance but still suffer boundary degradation without multi-resolution context.</li>
+    <li>Adding the multi-scale hierarchy z<sub>0</sub> &harr; z<sub>1</sub> with hierarchical fusion lifts every backbone: CLIP 0.54 &rarr; 0.79 and CONCH 0.69 &rarr; 0.74 fetal DSC. The full multi-scale QuiltNet pipeline reaches the highest fetal DSC of <b>0.82</b>.</li>
+    <li>Design components &mdash; patch hierarchy, residual fusion MLP, leaf/EOM HDBSCAN and spatial majority filtering &mdash; act as complementary regularisers that remove point noise and improve structural continuity.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ EFFICIENCY -->
+<section id="efficiency">
+  <p class="eyebrow rv">Efficiency</p>
+  <h2 class="rv">Lightweight enough for a research workstation</h2>
+  <div class="tl rv">
+    <div class="t"><b>&asymp; 20 min</b><span>feature extraction &amp; tiling<br>(&asymp; 100,000 tiles, &asymp; 83 tiles/s)</span></div>
+    <div class="t"><b>&asymp; 5 min</b><span>fusion-MLP training<br>5 epochs, &lt; 4 GB VRAM</span></div>
+    <div class="t"><b>&asymp; 2 min</b><span>UMAP + HDBSCAN<br>per slide, CPU-parallel</span></div>
+    <div class="t"><b>&lt; 10 min</b><span>candidate region masks per section, no human intervention</span></div>
+  </div>
+  <div class="runbar rv"><div style="flex:20;background:#18305f">extraction</div><div style="flex:5;background:#1f9a93">MLP</div><div style="flex:2;background:#e0a23a"></div></div>
+  <p class="rv" style="font-size:14px;color:var(--muted);margin-top:8px">Stage durations are shown to scale. Manual parcellation of a single high-resolution section can take an expert hours.</p>
+
+  <h3 class="rv">Impact &amp; applications</h3>
+  <div class="grid3">
+    <div class="card rv"><h4 style="margin:0 0 8px;color:var(--navy)">Rapid pre-annotation</h4><p style="margin:0;font-size:15.5px">High-confidence candidate masks accelerate the construction of digital brain atlases and cut manual curation effort.</p></div>
+    <div class="card rv"><h4 style="margin:0 0 8px;color:var(--navy)">Neurodevelopmental pathology</h4><p style="margin:0;font-size:15.5px">Streamlines clinical workflows by giving experts a region map to review instead of a blank slide.</p></div>
+    <div class="card rv"><h4 style="margin:0 0 8px;color:var(--navy)">Queryable neuroinformatics</h4><p style="margin:0;font-size:15.5px">Continuous spatial embeddings plug into web portals so developmental sections can be queried and compared as geospatial data.</p></div>
+  </div>
+
+  <h3 class="rv">Limitations &amp; next steps</h3>
+  <div class="card rv">
+    <ul class="facts" style="margin:0">
+      <li>ARCH delineates 15&ndash;20 macro-regions; fine sub-regional parcellation (for example thalamic sub-nuclei) needs multi-resolution hierarchical re-clustering.</li>
+      <li>The post-processing scales <i>m</i>, <i>s</i>, <i>k</i> act as density normalisers using anatomical priors; future versions will infer them dynamically from latent embedding density.</li>
+      <li>The evaluation is an intensive single-subject proof of concept per developmental epoch, and ARCH relies on a pre-trained foundation model (QuiltNet) for initial patch features.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ======================================================== SUPPLEMENTARY -->
+<section id="supplementary">
+  <p class="eyebrow rv">Supplementary material</p>
+  <h2 class="rv">How the best clustering is chosen &mdash; without ground truth</h2>
+  <p class="lead rv">For fetal sections, HDBSCAN runs four times on the 15-d UMAP embeddings (EOM, medium EOM, coarse EOM and leaf, with progressively different <code>min_cluster_size</code> / <code>min_samples</code>). The configuration with the highest score wins; the original setting keeps ties, because a challenger must score <i>strictly</i> higher.</p>
+
+  <div class="score rv">
+    <div class="pen"><h4>Dominance <em>main driver</em></h4><ul>
+      <li>Score starts at 1.0.</li><li>Dominance penalty = (share of tiles in the largest cluster)&sup2;, so one cluster swallowing the section is punished quadratically.</li></ul></div>
+    <div class="pen"><h4>Noise &amp; variance <em>main driver / near-ties</em></h4><ul>
+      <li>Quadratic noise penalty: (fraction of tiles labelled noise)&sup2;.</li><li>Variance penalty CV&nbsp;/&nbsp;10, where CV = std / mean of cluster sizes, favouring evenly sized clusters.</li></ul></div>
+    <div class="pen"><h4>Cluster count <em>extremes only</em></h4><ul>
+      <li>No penalty for 10&ndash;60 clusters.</li><li>Fewer than 10 clusters: 0.03 per missing cluster. More than 60: 0.005 per extra cluster.</li></ul></div>
+  </div>
+  <div class="callout rv"><b>Why this is safe:</b> the score depends only on the <i>cluster-size distribution</i> &mdash; not on spatial coherence, embedding separation or anatomical masks &mdash; so it measures balance, not correctness, and never sees ground truth.</div>
+
+  <h3 class="rv">Resources</h3>
+  <div class="res rv">
+    <a class="r" href="assets/ARCH_paper.pdf" target="_blank" rel="noopener"><b>Paper</b></a>
+    <a class="r" href="assets/ARCH_supplementary.pdf" target="_blank" rel="noopener"><b>Supplementary</b></a>
+    <a class="r" href="assets/ARCH_poster.pdf" target="_blank" rel="noopener"><b>Poster</b></a>
+    <a class="r" href="#code"><b>Code</b></a>
+  </div>
+  <details class="pdf rv"><summary>Read the paper in the page</summary><iframe src="assets/ARCH_paper.pdf#view=FitH" title="ARCH paper" loading="lazy"></iframe></details>
+  <details class="pdf rv"><summary>Read the supplementary material in the page</summary><iframe src="assets/ARCH_supplementary.pdf#view=FitH" title="ARCH supplementary material" loading="lazy"></iframe></details>
+</section>
+
+<!-- ================================================================== CODE -->
+<section id="code">
+  <p class="eyebrow rv">Code</p>
+  <h2 class="rv">Hierarchical clustering pipeline</h2>
+  <p class="lead rv">The implementation of the spatial-clustering stage: it reads pre-computed multi-scale (L0 and L1) tile embeddings, trains the hierarchical fusion MLP on spatial pairs with a triplet loss, clusters with UMAP + HDBSCAN (four candidate configurations, chosen by an annotation-free score) and writes regions as GeoJSON plus overlay images.</p>
+  <div class="btns" style="margin-bottom:26px">
+    <a class="btn dark" href="assets/hierarchical_clustering.zip" download>Download source (zip)</a>
+    <!-- CODE_REPO_URL: when the public repository is online, add its link here, e.g.
+         <a class="btn ghost" href="https://...">Repository</a> -->
+  </div>
+
+  <div class="grid2" style="align-items:start">
+    <div class="rv">
+      <h3 style="margin-top:0">Repository layout</h3>
+      <div class="tree">hierarchical_clustering/
+&#9500;&#9472; src/clustering_main_code/hierarchical_clustering/
+&#9474;  &#9500;&#9472; hierarchical_cluster.py      <span class="c"># entry point, candidate scoring</span>
+&#9474;  &#9500;&#9472; training.py                  <span class="c"># fusion MLP, spatial pairs, triplet loss</span>
+&#9474;  &#9500;&#9472; postprocess.py               <span class="c"># denoise, majority filter, GeoJSON</span>
+&#9474;  &#9500;&#9472; data.py  metadata.py         <span class="c"># L0/L1 embeddings, tile grid</span>
+&#9474;  &#9492;&#9472; visualization.py             <span class="c"># alpha / contour overlays</span>
+&#9500;&#9472; src/app/app.py                  <span class="c"># API: serve results</span>
+&#9500;&#9472; local/                          <span class="c"># Dockerfile, requirements</span>
+&#9500;&#9472; docker-compose.yml
+&#9492;&#9472; README.md</div>
+      <h3>Run</h3>
+      <div class="codewrap"><button class="copy" data-copy="#run">Copy</button>
+<pre class="code" id="run"># biosample  section  stain
+python3 src/clustering_main_code/hierarchical_clustering/hierarchical_cluster.py \
+    222 1000 NISL --base-path /tmp/hierarchical_results
+
+# faster re-runs
+... 222 1000 NISL --load_model --load_umap
+... 222 1000 NISL --load_labels      # re-plot only</pre></div>
+      <p style="margin-top:14px;font-size:14.5px;color:var(--muted)">Outputs per section: GeoJSON / JSON polygons, an alpha-overlay PNG, the denoised label map, and the saved model, UMAP vectors and labels.</p>
+    </div>
+
+    <div class="rv">
+      <h3 style="margin-top:0">Core logic (from the code)</h3>
+      <div class="badges"><span>Python 3.11</span><span>PyTorch</span><span>UMAP</span><span>HDBSCAN</span><span>FastAPI</span><span>Docker</span></div>
+      <div class="codewrap"><button class="copy" data-copy="#c1">Copy</button>
+<pre class="code py" id="c1"><code>class HierarchicalFusion(nn.Module):
+    &quot;&quot;&quot;Fuse each L0 tile embedding with its parent L1 (coarser-scale) embedding.&quot;&quot;&quot;
+    def __init__(self, dim=512, hidden=1024):
+        super().__init__()
+        self.l0_fusion = nn.Sequential(
+            nn.Linear(dim * 2, hidden),
+            nn.GELU(),
+            nn.Linear(hidden, dim),
+        )
+
+    def forward(self, l0, l1):
+        return l0 + self.l0_fusion(torch.cat([l0, l1], dim=1))   # residual</code></pre></div>
+      <div class="codewrap" style="margin-top:14px"><button class="copy" data-copy="#c2">Copy</button>
+<pre class="code py" id="c2"><code># spatial pairs: neighbours within a grid window, negatives far away
+for dr in range(-neighbor_dist, neighbor_dist + 1):            # positives
+    for dc in range(-neighbor_dist, neighbor_dist + 1):
+        for j in grid.get((r + dr, c + dc), []):
+            if j != i:
+                positives.append((i, j))
+
+while neg_count &lt; negatives_per_tile:                          # negatives
+    j = random.choice(all_indices)
+    if abs(r - rows[j]) + abs(c - cols[j]) &gt;= far_dist:
+        negatives.append((i, j)); neg_count += 1</code></pre></div>
+      <div class="codewrap" style="margin-top:14px"><button class="copy" data-copy="#c3">Copy</button>
+<pre class="code py" id="c3"><code># train_hierarchical: margin-based triplet loss on cosine similarity
+a_out = model(a_l0, a_l1)          # anchor tile
+p_out = model(p_l0, p_l1)          # spatial neighbour
+n_out = model(n_l0, n_l1)          # distant tile
+
+pos_sim = F.cosine_similarity(a_out, p_out)
+neg_sim = F.cosine_similarity(a_out, n_out)
+loss = torch.relu(neg_sim - pos_sim + 0.2).mean()
+
+optimizer.zero_grad(); loss.backward(); optimizer.step()</code></pre></div>
+      <div class="codewrap" style="margin-top:14px"><button class="copy" data-copy="#c4">Copy</button>
+<pre class="code py" id="c4"><code># fused embeddings -&gt; UMAP (15-d)
+fused = compute_refined_l0(model, vectors_l0, vectors_l1, l1_parent_idx)
+reduced = UMAP(n_components=15, n_neighbors=25,
+               min_dist=0.0, random_state=42).fit_transform(fused)
+
+# four HDBSCAN configurations; a challenger must score strictly higher
+#   original eom : min_cluster_size = max(50,  0.2% tiles), min_samples = 25
+#   medium eom   : min_cluster_size = max(75,  0.4% tiles), min_samples = 30
+#   coarse eom   : min_cluster_size = max(100, 0.8% tiles), min_samples = 50
+#   leaf         : min_cluster_size = max(50,  0.3% tiles), min_samples = 15
+best_labels, best_score = labels, clustering_score(labels)
+for name, clusterer in candidates:
+    cand = clusterer.fit_predict(reduced)
+    if clustering_score(cand) &gt; best_score:
+        best_labels, best_score = cand, clustering_score(cand)</code></pre></div>
+      <div class="codewrap" style="margin-top:14px"><button class="copy" data-copy="#c5">Copy</button>
+<pre class="code py" id="c5"><code>def clustering_score(labels):          # depends only on cluster sizes, no ground truth
+    dominant_penalty = dominant_frac ** 2          # largest cluster&#x27;s share of tiles
+    noise_penalty    = noise_frac ** 2
+    variance_penalty = cv / 10                     # cv = std / mean of cluster sizes
+    count_penalty = 0.0
+    if n_clusters &lt; 10:   count_penalty = (10 - n_clusters) * 0.03
+    elif n_clusters &gt; 60: count_penalty = (n_clusters - 60) * 0.005
+    return 1.0 - dominant_penalty - noise_penalty - variance_penalty - count_penalty</code></pre></div>
+      <div class="codewrap" style="margin-top:14px"><button class="copy" data-copy="#c6">Copy</button>
+<pre class="code py" id="c6"><code>def denoise(labels, rows, cols, max_fill_dist=10):
+    noise_mask = (minimap == -1) &amp; (~true_empty)               # noise inside tissue
+    dist, (iy, ix) = distance_transform_edt(~(minimap &gt;= 0), return_indices=True)
+
+    denoised = minimap.copy()
+    fill = noise_mask &amp; (dist &lt; max_fill_dist)                 # nearest real label
+    denoised[fill] = minimap[iy, ix][fill]
+
+    denoised = majority_filter(denoised, size=7)               # local mode filter
+    denoised[true_empty] = -1                                  # restore background
+    return denoised</code></pre></div>
+    </div>
+  </div>
+
+  <div class="note rv" style="margin-top:26px"><b>Scope.</b> The pipeline needs pre-computed QuiltNet tile embeddings at two pyramid levels, the section metadata and the <code>hbp_wsi_serving</code> package, none of which ship with the repository. Endpoints and credentials are read from environment variables. The code blocks above are condensed excerpts of the source files named in the layout.</div>
+</section>
+
+<!-- ================================================================== CITE -->
+<section id="cite">
+  <p class="eyebrow rv">Cite</p>
+  <h2 class="rv">BibTeX</h2>
+  <div class="codewrap rv"><button class="copy" data-copy="#bib">Copy</button>
+<pre class="code" id="bib">@inproceedings{mulay2026arch,
+  title     = {{ARCH}: Anatomical Regional Clustering via Hierarchical Patch Embeddings
+               for Whole-Slide Brain Histology Segmentation},
+  author    = {Mulay, Supriti and Ray, Omm and Samvart, Archit and V, Sriram and
+               Mistry, Jigneshkumar and Ram, Keerthi and Neelakantan, Sivathanu and
+               Sivaprakasam, Mohanasankar},
+  booktitle = {Indian Conference on Computer Vision, Graphics, and Image Processing (ICVGIP)},
+  year      = {2026},
+  address   = {Kolkata, India},
+  month     = dec
+}</pre></div>
+
+  <h3 class="rv">Acknowledgments</h3>
+  <p class="ack rv">We thank the <b>DHARANI</b> 3D developing human-brain atlas resource and the <b>Allen Human Brain Atlas</b> for the histology data.</p>
+
+  <h3 class="rv">References</h3>
+  <ol class="refs two-col-list rv">
+    <li>Alzu&rsquo;bi &amp; Hamza. <i>Bridging spatial awareness and global context in medical image segmentation.</i> 2025. <a href="https://arxiv.org/abs/2512.06560">arXiv:2512.06560</a></li>
+    <li>Amunts et al. <i>BigBrain: an ultrahigh-resolution 3D human brain model.</i> Science 340 (2013).</li>
+    <li>Campello, Moulavi &amp; Sander. <i>Density-based clustering based on hierarchical density estimates (HDBSCAN).</i> PAKDD 2013.</li>
+    <li>Casamitjana et al. <i>A probabilistic histological atlas of the human brain for MRI segmentation.</i> Nature 648 (2025).</li>
+    <li>Chen et al. <i>CycleMLP: a MLP-like architecture for dense prediction.</i> 2021. <a href="https://arxiv.org/abs/2107.10224">arXiv:2107.10224</a></li>
+    <li>Ding et al. <i>Comprehensive cellular-resolution atlas of the adult human brain.</i> J. Comp. Neurol. 524 (2016).</li>
+    <li>Ikezogwo et al. <i>Quilt-1M: one million image-text pairs for histopathology.</i> 2023. <a href="https://arxiv.org/abs/2306.11207">arXiv:2306.11207</a></li>
+    <li>Kl&uuml;ver &amp; Barrera. <i>A method for the combined staining of cells and fibers in the nervous system.</i> J. Neuropathol. Exp. Neurol. 12 (1953).</li>
+    <li>Lee et al. <i>Data-driven fine-grained region discovery in the mouse brain with transformers.</i> Nat. Commun. 16 (2025).</li>
+    <li>Lu et al. <i>Visual language pretrained multiple instance zero-shot transfer for histopathology images (CONCH).</i> CVPR 2023.</li>
+    <li>McInnes, Healy, Saul &amp; Gro&szlig;berger. <i>UMAP: uniform manifold approximation and projection.</i> JOSS 3 (2018). <a href="https://doi.org/10.21105/joss.00861">doi:10.21105/joss.00861</a></li>
+    <li>Radford et al. <i>Learning transferable visual models from natural language supervision (CLIP).</i> 2021. <a href="https://arxiv.org/abs/2103.00020">arXiv:2103.00020</a></li>
+    <li>Verma et al. <i>DHARANI: a 3D developing human-brain atlas resource &hellip; second trimester.</i> J. Comp. Neurol. 533 (2025).</li>
+    <li>Wagstyl et al. <i>BigBrain 3D atlas of cortical layers.</i> PLoS Biol. 18 (2020).</li>
+  </ol>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><b>Sudha Gopalakrishnan Brain Centre</b><br>Indian Institute of Technology Madras, Chennai, India</div>
+    <div>Contact: <a href="mailto:supriti@htic.iitm.ac.in">supriti@htic.iitm.ac.in</a></div>
+    <div>ICVGIP 2026 &middot; Kolkata, India<br><span style="font-size:13px;color:#8fa0c4">Paper &copy; 2026 the authors, licensed CC BY 4.0</span></div>
+  </div>
+</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
